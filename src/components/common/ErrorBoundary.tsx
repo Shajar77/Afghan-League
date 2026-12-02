@@ -19,8 +19,20 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error }
   }
 
-  public componentDidCatch(_error: Error, _errorInfo: ErrorInfo) {
-    // Error captured in state — displayed via the fallback UI
+  public componentDidCatch(error: Error, _errorInfo: ErrorInfo) {
+    // If the error is caused by a new production deployment replacing old chunk files
+    const isChunkError =
+      error.message?.includes('dynamically imported module') ||
+      error.message?.includes('Failed to fetch') ||
+      error.name === 'ChunkLoadError'
+
+    if (isChunkError) {
+      const hasReloaded = sessionStorage.getItem('chunk_reload_attempted')
+      if (!hasReloaded) {
+        sessionStorage.setItem('chunk_reload_attempted', 'true')
+        window.location.reload()
+      }
+    }
   }
 
   private handleReload = () => {

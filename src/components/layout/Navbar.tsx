@@ -126,10 +126,10 @@ export function Navbar({ isAdmin, onLogout }: NavbarProps = {}) {
             ) : (
               <>
                 <a
-                  href="#register-status"
-                  className={`btn-register-now desktop-register ${currentPage === 'register-status' ? 'active' : ''}`}
+                  href="#contact-us"
+                  className={`btn-register-now desktop-register ${currentPage === 'contact' ? 'active' : ''}`}
                 >
-                  <span className="skew-unskew-text">REGISTRATION STATUS</span>
+                  <span className="skew-unskew-text">CONTACT US</span>
                 </a>
               </>
             )}
@@ -235,7 +235,7 @@ export function Navbar({ isAdmin, onLogout }: NavbarProps = {}) {
               Contact Us
             </a>
           </li>
-          {onLogout || isAdmin ? (
+          {(onLogout || isAdmin) && (
             <li className="mobile-nav-item">
               <button
                 type="button"
@@ -260,18 +260,6 @@ export function Navbar({ isAdmin, onLogout }: NavbarProps = {}) {
                 <LogOut size={18} />
                 <span>LOGOUT</span>
               </button>
-            </li>
-          ) : (
-            <li className="mobile-nav-item">
-              <a
-                href="#register-status"
-                className={`mobile-nav-link ${currentPage === 'register-status' ? 'active' : ''}`}
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                }}
-              >
-                Registration Status
-              </a>
             </li>
           )}
         </ul>

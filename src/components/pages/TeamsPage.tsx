@@ -1,6 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
-import { X } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { User } from 'lucide-react'
 import { buildApiUrl, normalizeMediaUrl } from '../../config/api'
+import bgAkcelKabul from '../../assets/team-bgs/bg-akcel-united-kabul.png'
+import bgTeamBalkh from '../../assets/team-bgs/bg-team-balkh.png'
+import bgKandaharWarriors from '../../assets/team-bgs/bg-kandahar-warriors.png'
+import bgCosmicNangarhar from '../../assets/team-bgs/bg-cosmic-nangarhar.png'
+import bgTeamPaktia from '../../assets/team-bgs/bg-team-paktia.png'
 import './TeamsPage.css'
 
 // ── Official Team Theme Brand Colors ────────────────────────────
@@ -37,8 +42,29 @@ export function getTeamAccentColor(team?: ApiTeam | null): string {
   return team.primary_color || '#DB1F27'
 }
 
+export function getTeamBgImage(team?: ApiTeam | null): string | undefined {
+  if (!team) return undefined
+  const text = `${team.name || ''} ${team.slug || ''} ${team.city || ''}`.toLowerCase()
+  if (text.includes('akcel') || text.includes('axcel') || text.includes('kabul')) {
+    return bgAkcelKabul
+  }
+  if (text.includes('balkh')) {
+    return bgTeamBalkh
+  }
+  if (text.includes('kandahar') || text.includes('kandhar')) {
+    return bgKandaharWarriors
+  }
+  if (text.includes('nangarhar') || text.includes('nanghar') || text.includes('cosmic')) {
+    return bgCosmicNangarhar
+  }
+  if (text.includes('paktia')) {
+    return bgTeamPaktia
+  }
+  return undefined
+}
+
 // ── API Types ──────────────────────────────────────────────────
-interface ApiTeam {
+export interface ApiTeam {
   id: number | string
   name: string
   slug?: string
@@ -52,7 +78,7 @@ interface ApiTeam {
   founded?: string | number
 }
 
-interface ApiPlayer {
+export interface ApiPlayer {
   id: number | string
   full_name?: string
   first_name?: string
@@ -60,12 +86,53 @@ interface ApiPlayer {
   nationality?: string
   playing_role?: string
   category?: string
+  player_category?: string
   photo_url?: string
   photo?: string
   headshot_url?: string
   profile_photo_url?: string
   registration_code?: string
   is_captain?: boolean | 0 | 1
+  jersey_number?: number | string
+  batting_hand?: string
+  bowling_arm?: string
+  bowling_style?: string
+}
+
+// ── Role Categorization ────────────────────────────────────────
+export type RoleCategory = 'batters' | 'all-rounders' | 'bowlers' | 'wicketkeepers' | 'others'
+
+export const ROLE_SECTIONS: { id: RoleCategory; label: string }[] = [
+  { id: 'batters', label: 'BATTERS' },
+  { id: 'all-rounders', label: 'ALL-ROUNDERS' },
+  { id: 'bowlers', label: 'BOWLERS' },
+  { id: 'wicketkeepers', label: 'WICKETKEEPERS' },
+  { id: 'others', label: 'ADDITIONAL SQUAD' },
+]
+
+export function categorizePlayerRole(roleStr?: string): RoleCategory {
+  if (!roleStr) return 'others'
+  const r = roleStr.toLowerCase()
+  if (r.includes('wicket') || r.includes('keeper') || r.includes('wk')) {
+    return 'wicketkeepers'
+  }
+  if (r.includes('all') && (r.includes('round') || r.includes('rounder') || r.includes('allrounder'))) {
+    return 'all-rounders'
+  }
+  if (r.includes('bat') || r.includes('batsman')) {
+    return 'batters'
+  }
+  if (
+    r.includes('bowl') ||
+    r.includes('ball') ||
+    r.includes('spinner') ||
+    r.includes('pacer') ||
+    r.includes('fast') ||
+    r.includes('medium')
+  ) {
+    return 'bowlers'
+  }
+  return 'others'
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -92,17 +159,31 @@ function isCaptain(p: ApiPlayer): boolean {
   return p.is_captain === true || p.is_captain === 1
 }
 
-function PlayerAvatar({
+// ── Fast Player Card Avatar with Fallback ───────────────────────
+function PlayerCardAvatar({
   name,
   photoUrl,
   accentColor = '#DB1F27',
+  priority = false,
 }: {
   name: string
   photoUrl?: string
   accentColor?: string
+  priority?: boolean
 }) {
   const [loaded, setLoaded] = useState(false)
   const [err, setErr] = useState(false)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+
+  useEffect(() => {
+    setErr(false)
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true)
+    } else {
+      setLoaded(false)
+    }
+  }, [photoUrl])
+
   const initials = (name || '')
     .split(' ')
     .filter(Boolean)
@@ -111,29 +192,33 @@ function PlayerAvatar({
     .join('') || 'PL'
 
   return (
-    <div className="squad-player-avatar-wrap">
-      {/* Fallback initials displayed immediately until image is 100% downloaded */}
+    <div className="showcase-player-photo-wrap">
+      {/* Fallback silhouette and initials rendered synchronously */}
       {(!loaded || err || !photoUrl) && (
         <div
-          className="squad-player-avatar-fallback"
+          className="showcase-player-photo-fallback"
           style={{
-            background: `${accentColor}18`,
+            background: 'rgba(2, 27, 121, 0.4)',
             color: accentColor,
-            borderColor: `${accentColor}40`,
           }}
         >
-          {initials}
+          <div className="fallback-inner">
+            <User size={64} className="fallback-icon" />
+            <span className="fallback-initials">{initials}</span>
+          </div>
         </div>
       )}
 
-      {/* Actual photo loads in background; only visible once fully loaded to prevent top-down scanline painting */}
+      {/* Actual photo streams in progressively */}
       {photoUrl && !err && (
         <img
+          ref={imgRef}
           src={photoUrl}
           alt={name}
-          className={`squad-player-avatar-img ${loaded ? 'is-loaded' : 'is-loading'}`}
-          loading="lazy"
+          className={`showcase-player-photo-img ${loaded ? 'is-loaded' : 'is-loading'}`}
+          loading="eager"
           decoding="async"
+          fetchPriority={priority ? 'high' : 'auto'}
           onLoad={() => setLoaded(true)}
           onError={() => setErr(true)}
         />
@@ -142,46 +227,45 @@ function PlayerAvatar({
   )
 }
 
-// ── Team Logo Component ────────────────────────────────────────
-function TeamLogoImg({
+// ── Team Logo Avatar Component ─────────────────────────────────
+function TeamSelectorLogo({
   name,
   logoUrl,
   accentColor,
-  className,
 }: {
   name: string
   logoUrl?: string
   accentColor?: string
-  className?: string
 }) {
   const [loaded, setLoaded] = useState(false)
   const [err, setErr] = useState(false)
+  const imgRef = useRef<HTMLImageElement | null>(null)
   const normalizedUrl = normalizeMediaUrl(logoUrl)
+
+  useEffect(() => {
+    setErr(false)
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true)
+    } else {
+      setLoaded(false)
+    }
+  }, [normalizedUrl])
+
   const initials = name
     .split(' ')
     .map((w) => w[0])
     .join('')
     .slice(0, 2)
     .toUpperCase()
-  const color = accentColor || getTeamAccentColor({ name } as ApiTeam)
 
   return (
-    <div className="team-logo-avatar-wrap" style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div className="inline-team-logo-box">
       {(!loaded || err || !normalizedUrl) && (
         <div
+          className="inline-team-logo-fallback"
           style={{
-            width: '100%',
-            height: '100%',
-            borderRadius: '50%',
-            background: `${color}18`,
-            border: `2px solid ${color}44`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontFamily: 'var(--font-display, "Big Shoulders Display", sans-serif)',
-            fontWeight: 800,
-            fontSize: '1.25rem',
-            color,
+            color: accentColor,
+            borderColor: `${accentColor}55`,
           }}
         >
           {initials}
@@ -190,11 +274,13 @@ function TeamLogoImg({
 
       {normalizedUrl && !err && (
         <img
+          ref={imgRef}
           src={normalizedUrl}
           alt={`${name} Logo`}
-          className={`${className || ''} ${loaded ? 'is-loaded' : 'is-loading'}`}
-          loading="lazy"
+          className={`inline-team-logo-img ${loaded ? 'is-loaded' : 'is-loading'}`}
+          loading="eager"
           decoding="async"
+          fetchPriority="high"
           onLoad={() => setLoaded(true)}
           onError={() => setErr(true)}
         />
@@ -203,19 +289,68 @@ function TeamLogoImg({
   )
 }
 
-// ── Main Component ─────────────────────────────────────────────
+// ── Module-level Cache (persists across route switches) ─────────
+let cachedTeamsList: ApiTeam[] | null = null
+const cachedSquadMap: Record<string, ApiPlayer[]> = {}
+const inFlightSquadFetches: Record<string, Promise<ApiPlayer[]>> = {}
+const preloadedImageUrls = new Set<string>()
+
+function preloadImageUrl(url?: string) {
+  if (!url || preloadedImageUrls.has(url) || typeof Image === 'undefined') return
+  preloadedImageUrls.add(url)
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = url
+}
+
+async function fetchTeamSquadCached(teamId: string | number): Promise<ApiPlayer[]> {
+  const key = String(teamId)
+  if (cachedSquadMap[key]) return cachedSquadMap[key]
+  if (key in inFlightSquadFetches) return inFlightSquadFetches[key]
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(buildApiUrl(`/team-players/team/${teamId}`))
+      if (!res.ok) throw new Error('Failed to load squad.')
+      const json = await res.json()
+      const list: ApiPlayer[] = Array.isArray(json)
+        ? json
+        : json.data?.players || json.data || json.players || []
+      cachedSquadMap[key] = list
+      return list
+    } catch {
+      return []
+    } finally {
+      delete inFlightSquadFetches[key]
+    }
+  })()
+
+  inFlightSquadFetches[key] = promise
+  return promise
+}
+
+// ── Main Page Component ────────────────────────────────────────
 export function TeamsPage() {
-  const [teams, setTeams] = useState<ApiTeam[]>([])
-  const [isLoadingTeams, setIsLoadingTeams] = useState(true)
+  const [teams, setTeams] = useState<ApiTeam[]>(() => cachedTeamsList || [])
+  const [isLoadingTeams, setIsLoadingTeams] = useState<boolean>(() => !cachedTeamsList)
   const [teamsError, setTeamsError] = useState<string | null>(null)
 
-  const [selectedTeam, setSelectedTeam] = useState<ApiTeam | null>(null)
-  const [squad, setSquad] = useState<ApiPlayer[]>([])
+  // Active Selected Team
+  const [activeTeamId, setActiveTeamId] = useState<string | number | null>(() =>
+    cachedTeamsList && cachedTeamsList.length > 0 ? cachedTeamsList[0].id : null
+  )
+
+  // Squad Cache: map of teamId -> ApiPlayer[]
+  const [squadCache, setSquadCache] = useState<Record<string | number, ApiPlayer[]>>(() => ({
+    ...cachedSquadMap,
+  }))
   const [isLoadingSquad, setIsLoadingSquad] = useState(false)
 
   // Fetch teams list
   const loadTeams = useCallback(async () => {
-    setIsLoadingTeams(true)
+    if (!cachedTeamsList) {
+      setIsLoadingTeams(true)
+    }
     setTeamsError(null)
     try {
       const res = await fetch(buildApiUrl('/teams'))
@@ -224,9 +359,20 @@ export function TeamsPage() {
       const list: ApiTeam[] = Array.isArray(json)
         ? json
         : json.data?.teams || json.data || json.teams || []
+      cachedTeamsList = list
       setTeams(list)
+
+      // Preload all team logos immediately
+      list.forEach((team) => preloadImageUrl(normalizeMediaUrl(team.logo_url)))
+
+      // Auto-select first team
+      if (list.length > 0) {
+        setActiveTeamId((prev) => (prev ? prev : list[0].id))
+      }
     } catch {
-      setTeamsError('Unable to load teams.')
+      if (!cachedTeamsList) {
+        setTeamsError('Unable to load teams.')
+      }
     } finally {
       setIsLoadingTeams(false)
     }
@@ -236,66 +382,150 @@ export function TeamsPage() {
     loadTeams()
   }, [loadTeams])
 
-  // Fetch squad for a specific team
-  const loadSquad = useCallback(async (teamId: number | string) => {
-    setIsLoadingSquad(true)
-    setSquad([])
-    try {
-      const res = await fetch(buildApiUrl(`/team-players/team/${teamId}`))
-      if (!res.ok) throw new Error('Failed to load squad.')
-      const json = await res.json()
-      const list: ApiPlayer[] = Array.isArray(json)
-        ? json
-        : json.data?.players || json.data || json.players || []
-      setSquad(list)
-    } catch {
-      setSquad([])
-    } finally {
-      setIsLoadingSquad(false)
+  // Active Team Object
+  const activeTeam = useMemo(() => {
+    if (!teams.length) return null
+    return teams.find((t) => String(t.id) === String(activeTeamId)) || teams[0]
+  }, [teams, activeTeamId])
+
+  const activeColor = useMemo(() => {
+    return getTeamAccentColor(activeTeam)
+  }, [activeTeam])
+
+  // Fetch squad for active team
+  const fetchSquadForTeam = useCallback(async (teamId: string | number) => {
+    const key = String(teamId)
+    if (cachedSquadMap[key]) {
+      setSquadCache((prev) => (prev[teamId] ? prev : { ...prev, [teamId]: cachedSquadMap[key] }))
+      return
     }
+
+    setIsLoadingSquad(true)
+    const list = await fetchTeamSquadCached(teamId)
+    setSquadCache((prev) => ({
+      ...prev,
+      [teamId]: list,
+    }))
+    setIsLoadingSquad(false)
   }, [])
 
-  const handleOpenModal = (team: ApiTeam) => {
-    setSelectedTeam(team)
-    loadSquad(team.id)
-    document.body.classList.add('modal-open-blur')
-  }
+  // Trigger fetch squad when active team changes
+  useEffect(() => {
+    if (activeTeam?.id) {
+      fetchSquadForTeam(activeTeam.id)
+    }
+  }, [activeTeam?.id, fetchSquadForTeam])
 
-  const handleCloseModal = () => {
-    setSelectedTeam(null)
-    setSquad([])
-    document.body.classList.remove('modal-open-blur')
-  }
+  // Prefetch remaining teams' squads & player photos in background so switching teams is instant
+  useEffect(() => {
+    if (!teams.length || !activeTeam?.id) return
+    let cancelled = false
 
-  const accentColor = (team?: ApiTeam | null) => getTeamAccentColor(team)
+    const timer = window.setTimeout(() => {
+      teams.forEach(async (team) => {
+        if (cancelled || String(team.id) === String(activeTeam.id)) return
+        const list = await fetchTeamSquadCached(team.id)
+        if (cancelled) return
+        setSquadCache((prev) => (prev[team.id] ? prev : { ...prev, [team.id]: list }))
+        list.forEach((player) => preloadImageUrl(getPlayerPhoto(player)))
+      })
+    }, 350)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [teams, activeTeam?.id])
+
+  // Current active team squad
+  const currentSquad: ApiPlayer[] = useMemo(() => {
+    if (!activeTeam) return []
+    return squadCache[activeTeam.id] || []
+  }, [activeTeam, squadCache])
+
+  // Group players into defined role categories (Batters, All-Rounders, Bowlers, Wicketkeepers)
+  const groupedSquad = useMemo(() => {
+    const groups: { section: (typeof ROLE_SECTIONS)[number]; players: ApiPlayer[] }[] = []
+
+    ROLE_SECTIONS.forEach((section) => {
+      const sectionPlayers = currentSquad.filter(
+        (p) => categorizePlayerRole(p.playing_role) === section.id
+      )
+      if (sectionPlayers.length > 0) {
+        groups.push({ section, players: sectionPlayers })
+      }
+    })
+    return groups
+  }, [currentSquad])
+
+  const isBrightAccent = activeColor.toLowerCase() === '#89fb1f'
 
   return (
     <div className="teams-page-container">
-      {/* ── TOP HERO HEADER BANNER ── */}
+      {/* ── TOP HERO BANNER & FRANCHISE SELECTOR STRIP ── */}
       <section className="teams-hero">
-        <div className="teams-hero-bg-grid" />
-        <div className="teams-hero-glow" />
         <div className="teams-hero-top-row">
           <div className="teams-hero-title-wrap">
             <span className="teams-live-badge">APL 2026 SEASON</span>
-            <h1 className="teams-main-title">TEAMS<span className="dot-accent">.</span></h1>
+            <h1 className="teams-main-title">
+              TEAMS<span className="dot-accent">.</span>
+            </h1>
           </div>
+
+          {/* ── FRANCHISE LOGOS IN LINE ON THE RIGHT ── */}
+          {!isLoadingTeams && !teamsError && teams.length > 0 && (
+            <div className="teams-inline-logos-strip" role="tablist" aria-label="Select Franchise">
+              {teams.map((team) => {
+                const teamColor = getTeamAccentColor(team)
+                const teamBg = getTeamBgImage(team)
+                const isActive = String(team.id) === String(activeTeam?.id)
+
+                return (
+                  <button
+                    key={team.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    title={team.name}
+                    aria-label={`Select ${team.name}`}
+                    className={`inline-team-logo-btn ${isActive ? 'is-active' : ''}`}
+                    onClick={() => setActiveTeamId(team.id)}
+                    style={
+                      {
+                        '--team-accent': teamColor,
+                        ...(teamBg ? { backgroundImage: `url(${teamBg})` } : {}),
+                      } as React.CSSProperties
+                    }
+                  >
+                    <TeamSelectorLogo
+                      name={team.name}
+                      logoUrl={team.logo_url}
+                      accentColor={teamColor}
+                    />
+                    {isActive && <div className="inline-team-active-bar" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ── TEAMS GRID SECTION ── */}
-      <section className="teams-grid-section">
-        <div className="teams-grid-inner">
+      {/* ── DIVIDER BETWEEN HEADER AND PLAYERS SECTION ── */}
+      <div className="teams-header-divider" role="separator" />
 
-          {/* Loading state */}
+      {/* ── ACTIVE TEAM HEADER & SQUAD SHOWCASE ── */}
+      <main className="teams-squad-section">
+        <div className="teams-squad-inner">
+          {/* Loading Teams */}
           {isLoadingTeams && (
             <div className="fixtures-state-box">
               <div className="fixtures-spinner" />
-              <p>Loading teams…</p>
+              <p>Loading franchises…</p>
             </div>
           )}
 
-          {/* Error state */}
+          {/* Teams Error */}
           {!isLoadingTeams && teamsError && (
             <div className="fixtures-state-box">
               <p className="fixtures-error-msg">{teamsError}</p>
@@ -305,207 +535,119 @@ export function TeamsPage() {
             </div>
           )}
 
-          {/* Empty state */}
-          {!isLoadingTeams && !teamsError && teams.length === 0 && (
-            <div className="fixtures-state-box">
-              <p className="fixtures-empty-msg">No teams found.</p>
-            </div>
-          )}
-
-          {/* Teams cards grid */}
-          {!isLoadingTeams && !teamsError && teams.length > 0 && (
-            <div className="teams-cards-grid">
-              {teams.map((team) => {
-                const teamColor = accentColor(team)
-                const isBright = teamColor.toLowerCase() === '#89fb1f'
-                return (
-                  <div key={team.id} className="team-profile-card">
-                    {/* Left Side: Logo */}
-                    <div
-                      className="team-card-left"
-                      style={{ borderLeft: `4px solid ${teamColor}` }}
-                    >
-                      <div className="team-logo-wrap">
-                        <TeamLogoImg
-                          name={team.name}
-                          logoUrl={team.logo_url}
-                          accentColor={teamColor}
-                          className="team-logo-img-page"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Center Divider Line */}
-                    <div className="team-card-divider" />
-
-                    {/* Right Side: Details & View Squad Button */}
-                    <div className="team-card-right">
-                      <div className="team-name-wrap">
-                        <h3 className="team-full-name">{team.name}</h3>
-                      </div>
-
-                      {(team.captain || team.head_coach || team.founded) && (
-                        <div className="team-card-body">
-                          {team.captain && (
-                            <div className="team-info-row">
-                              <span className="info-row-label">Captain</span>
-                              <span className="info-row-value">{team.captain}</span>
-                            </div>
-                          )}
-                          {team.head_coach && (
-                            <div className="team-info-row">
-                              <span className="info-row-label">Head Coach</span>
-                              <span className="info-row-value">{team.head_coach}</span>
-                            </div>
-                          )}
-                          {team.founded && (
-                            <div className="team-info-row">
-                              <span className="info-row-label">Founded</span>
-                              <span className="info-row-value">{team.founded}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="team-card-footer">
-                        <button
-                          className="team-action-btn"
-                          onClick={() => handleOpenModal(team)}
-                          style={{
-                            '--team-theme-color': teamColor,
-                            '--team-hover-text': isBright ? '#0a1240' : '#ffffff',
-                          } as React.CSSProperties}
-                        >
-                          View Squad
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ── SQUAD MODAL DIALOG ── */}
-      {selectedTeam && (
-        <div className="squad-modal-overlay" onClick={handleCloseModal}>
-          <div
-            className="squad-modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderTop: `5px solid ${accentColor(selectedTeam)}`,
-            }}
-          >
-            {/* Modal Header */}
-            <div className="squad-modal-header">
-              <div className="squad-header-logo-wrap">
-                <TeamLogoImg
-                  name={selectedTeam.name}
-                  logoUrl={selectedTeam.logo_url}
-                  accentColor={accentColor(selectedTeam)}
-                  className="squad-header-logo-img"
+          {/* Active Franchise Roster View */}
+          {!isLoadingTeams && !teamsError && activeTeam && (
+            <>
+              {/* ── SELECTED TEAM NAME IN CENTER (FULLY UNDERLINED) ── */}
+              <div className="selected-team-header">
+                <h2 className="selected-team-title">{activeTeam.name}</h2>
+                <div
+                  className="selected-team-line"
+                  style={{ backgroundColor: activeColor }}
                 />
               </div>
-              <div className="squad-header-titles">
-                <span className="squad-badge" style={{ color: accentColor(selectedTeam) }}>
-                  APL SQUAD PROFILE
-                </span>
-                <h2 className="squad-team-name">{selectedTeam.name}</h2>
-              </div>
-              <button
-                className="squad-modal-close-btn"
-                onClick={handleCloseModal}
-                aria-label="Close modal"
-              >
-                <X size={20} />
-              </button>
-            </div>
 
-            {/* Modal Scrollable Body */}
-            <div className="squad-modal-body">
-              {isLoadingSquad ? (
-                <div className="fixtures-state-box" style={{ minHeight: 120 }}>
-                  <div className="fixtures-spinner" />
-                  <p>Loading squad…</p>
-                </div>
-              ) : squad.length === 0 ? (
-                <div className="fixtures-state-box" style={{ minHeight: 120 }}>
-                  <p className="fixtures-empty-msg">No players assigned to this team yet.</p>
-                </div>
-              ) : (
-                <>
-                  <h4
-                    className="squad-section-title"
-                    style={{
-                      color: accentColor(selectedTeam),
-                      borderLeftColor: accentColor(selectedTeam),
-                    }}
-                  >
-                    ACTIVE ROSTER ({squad.length} PLAYERS)
-                  </h4>
-                  <div
-                    className="squad-players-grid"
-                    style={{ '--roster-rows': Math.max(1, Math.ceil(squad.length / 2)) } as React.CSSProperties}
-                  >
-                    {squad.map((player, idx) => (
-                      <div key={player.id ?? idx} className="squad-player-item">
-                        <div
-                          className="player-number-col"
-                          style={{ color: accentColor(selectedTeam) }}
-                        >
-                          {String(idx + 1).padStart(2, '0')}
-                        </div>
-                        <div className="player-divider-col" />
-                        <PlayerAvatar
-                          name={getPlayerName(player)}
-                          photoUrl={getPlayerPhoto(player)}
-                          accentColor={accentColor(selectedTeam)}
-                        />
-                        <div className="player-info-col">
-                          <span className="player-name">
-                            {getPlayerName(player)}
-                            {isCaptain(player) && (
-                              <span className="captain-text-suffix"> (C)</span>
-                            )}
-                          </span>
-                        </div>
-                        {player.nationality && (
-                          <div className="player-country-col">
-                            <span className="country-name-badge">{player.nationality}</span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+              {/* ── PLAYERS SHOWCASE BODY (DIVIDED BY CATEGORIES) ── */}
+              <div className="teams-squad-body">
+                {isLoadingSquad && currentSquad.length === 0 ? (
+                  <div className="fixtures-state-box" style={{ minHeight: 260 }}>
+                    <div className="fixtures-spinner" />
+                    <p>Loading squad for {activeTeam.name}…</p>
                   </div>
-                </>
-              )}
-            </div>
+                ) : currentSquad.length === 0 || groupedSquad.length === 0 ? (
+                  <div className="fixtures-state-box" style={{ minHeight: 240 }}>
+                    <p className="fixtures-empty-msg">
+                      No squad members registered for {activeTeam.name} yet.
+                    </p>
+                  </div>
+                ) : (
+                  groupedSquad.map(({ section, players }, groupIdx) => (
+                    <section key={section.id} className="squad-category-group">
+                      <div className="squad-category-header">
+                        <h3 className="squad-category-title">{section.label}</h3>
+                        <div className="squad-category-divider" />
+                      </div>
 
-            {/* Modal Footer — coach info if available */}
-            {(selectedTeam.head_coach || selectedTeam.assistant_coach) && (
-              <div className="squad-modal-footer">
-                <div className="squad-coach-row">
-                  {selectedTeam.head_coach && (
-                    <div className="squad-coach-bar">
-                      <span className="footer-label">Head Coach:</span>
-                      <span className="footer-value">{selectedTeam.head_coach}</span>
-                    </div>
-                  )}
-                  {selectedTeam.assistant_coach && (
-                    <div className="squad-coach-bar">
-                      <span className="footer-label">Assistant Coach:</span>
-                      <span className="footer-value">{selectedTeam.assistant_coach}</span>
-                    </div>
-                  )}
-                </div>
+                      <div className="showcase-players-grid">
+                        {players.map((player, idx) => {
+                          const playerName = getPlayerName(player)
+                          const photoUrl = getPlayerPhoto(player)
+                          const captain = isCaptain(player)
+                          const roleName = player.playing_role || 'Player'
+
+                          return (
+                            <article
+                              key={player.id ?? idx}
+                              className="showcase-player-card"
+                              style={
+                                {
+                                  '--card-accent': activeColor,
+                                } as React.CSSProperties
+                              }
+                            >
+                              {/* Top Photo & Floating Badges */}
+                              <div className="player-card-media">
+                                <PlayerCardAvatar
+                                  name={playerName}
+                                  photoUrl={photoUrl}
+                                  accentColor={activeColor}
+                                  priority={groupIdx === 0 && idx < 6}
+                                />
+
+                                {/* Floating Top Left Badge: Captain */}
+                                {captain && (
+                                  <div className="card-top-left-badges">
+                                    <span
+                                      className="badge-captain"
+                                      style={{
+                                        backgroundColor: activeColor,
+                                        color: isBrightAccent ? '#0a1240' : '#ffffff',
+                                      }}
+                                    >
+                                      (C) CAPTAIN
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Bottom Details Box */}
+                              <div className="player-card-details">
+                                <div className="player-identity-row">
+                                  <h4 className="player-display-name" title={playerName}>
+                                    {playerName}
+                                  </h4>
+                                </div>
+
+                                <div className="player-submeta-row">
+                                  <span className="player-role-badge">
+                                    {roleName}
+                                  </span>
+
+                                  {player.nationality && (
+                                    <span className="player-nationality-pill">
+                                      {player.nationality}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Card Bottom Accent Line */}
+                              <div
+                                className="player-card-accent-bar"
+                                style={{ backgroundColor: activeColor }}
+                              />
+                            </article>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  ))
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
-      )}
+      </main>
     </div>
   )
 }

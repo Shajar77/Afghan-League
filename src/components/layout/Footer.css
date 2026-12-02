@@ -423,6 +423,16 @@
     display: block;
   }
 
+  .app-footer.footer-straight-top {
+    clip-path: none;
+    padding-top: 2rem;
+    border-top: 3px solid var(--brand-gold);
+  }
+
+  .app-footer.footer-straight-top::before {
+    display: none;
+  }
+
   .footer-grid {
     grid-template-columns: 1.6fr 1fr 1fr;
     grid-template-areas:

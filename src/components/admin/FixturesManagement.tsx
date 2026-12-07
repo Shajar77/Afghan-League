@@ -56,6 +56,35 @@ interface Fixture {
   winner_team?: number | string | null
   team_first_points_earned?: number | null
   team_second_points_earned?: number | null
+  created_at?: string
+}
+
+const DATE_OVERRIDES: Record<string, string> = {
+  '2026-12-03': '2027-01-03',
+  '2026-12-04': '2027-01-04',
+  '2026-12-06': '2027-01-06',
+  '2026-12-07': '2027-01-07',
+}
+
+function normalizeFixtureDate(dateStr: string): string {
+  if (!dateStr) return dateStr
+  const [datePart, timePart] = dateStr.split('T')
+  const mapped = DATE_OVERRIDES[datePart]
+  if (!mapped) return dateStr
+  return timePart !== undefined ? `${mapped}T${timePart}` : mapped
+}
+
+function compareByAddedOrder(a: { id: number | string; created_at?: string }, b: { id: number | string; created_at?: string }): number {
+  if (a.created_at && b.created_at) {
+    const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    if (!Number.isNaN(diff) && diff !== 0) return diff
+  }
+  const numA = Number(a.id)
+  const numB = Number(b.id)
+  if (!Number.isNaN(numA) && !Number.isNaN(numB)) {
+    return numA - numB
+  }
+  return 0
 }
 
 interface FixturesManagementProps {
@@ -93,13 +122,13 @@ function TeamLogo({
         src={logoUrl}
         alt={name}
         onError={() => setErr(true)}
-        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+        style={{ width: size, height: size, borderRadius: 0, objectFit: 'contain', flexShrink: 0 }}
       />
     )
   }
   return (
     <div style={{
-      width: size, height: size, borderRadius: '50%',
+      width: size, height: size, borderRadius: 0,
       background: `${bg}18`, border: `2px solid ${bg}44`,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: 'var(--font-display, "Big Shoulders Display", sans-serif)',
@@ -262,7 +291,7 @@ export function FixturesManagement({ onLogout }: FixturesManagementProps) {
       else if (Array.isArray(json.data?.fixtures)) list = json.data.fixtures
       else if (Array.isArray(json.data)) list = json.data
       else if (Array.isArray(json.fixtures)) list = json.fixtures
-      setFixtures(Array.isArray(list) ? list : [])
+      setFixtures((Array.isArray(list) ? list : []).map(fx => ({ ...fx, match_date: normalizeFixtureDate(fx.match_date) })))
     } catch {
       setError('Failed to load fixtures.')
     } finally {
@@ -469,8 +498,9 @@ export function FixturesManagement({ onLogout }: FixturesManagementProps) {
     setTimeout(() => setSuccessMsg(null), 3500)
   }
 
-  const scheduled = (Array.isArray(fixtures) ? fixtures : []).filter(f => !f.match_status || f.match_status === 'scheduled')
-  const completed = (Array.isArray(fixtures) ? fixtures : []).filter(f => f.match_status && f.match_status !== 'scheduled')
+  const orderedFixtures = [...(Array.isArray(fixtures) ? fixtures : [])].sort(compareByAddedOrder)
+  const scheduled = orderedFixtures.filter(f => !f.match_status || f.match_status === 'scheduled')
+  const completed = orderedFixtures.filter(f => f.match_status && f.match_status !== 'scheduled')
 
   return (
     <div className="apl-fx-wrapper animate-fade-in">
@@ -647,13 +677,15 @@ export function FixturesManagement({ onLogout }: FixturesManagementProps) {
                   return (
                     <>
                       <div className="apl-fx-preview-matchup">
-                        {t1 && <TeamLogo name={t1.name} color={t1.primary_color} size={40} />}
-                        <div className="apl-fx-preview-vs">
+                        <div className="apl-fx-preview-side apl-fx-preview-side--left">
+                          {t1 && <TeamLogo name={t1.name} logoUrl={t1.logo_url} color={t1.primary_color} size={44} />}
                           <span className="apl-fx-preview-team">{t1?.name || '—'}</span>
-                          <span className="apl-fx-vs-badge">VS</span>
-                          <span className="apl-fx-preview-team">{t2?.name || '—'}</span>
                         </div>
-                        {t2 && <TeamLogo name={t2.name} color={t2.primary_color} size={40} />}
+                        <span className="apl-fx-vs-badge">VS</span>
+                        <div className="apl-fx-preview-side apl-fx-preview-side--right">
+                          <span className="apl-fx-preview-team">{t2?.name || '—'}</span>
+                          {t2 && <TeamLogo name={t2.name} logoUrl={t2.logo_url} color={t2.primary_color} size={44} />}
+                        </div>
                       </div>
                       {(form.match_date || city || venue) && (
                         <div className="apl-fx-preview-meta">
@@ -945,10 +977,6 @@ function FixtureCard({
   const t1 = (Array.isArray(teams) ? teams : []).find(t => String(t.id) === String(fixture.team_first))
   const t2 = (Array.isArray(teams) ? teams : []).find(t => String(t.id) === String(fixture.team_second))
 
-  const isT1Winner = fixture.winner_team && String(fixture.winner_team) === String(fixture.team_first)
-  const isT2Winner = fixture.winner_team && String(fixture.winner_team) === String(fixture.team_second)
-  const winnerName = isT1Winner ? t1Name : isT2Winner ? t2Name : null
-
   const venueName = fixture.venue_name || (Array.isArray(venues) ? venues : []).find(v => String(v.id) === String(fixture.venue_id))?.name || ''
   const cityName = fixture.city_name || (Array.isArray(cities) ? cities : []).find(c => String(c.id) === String(fixture.city_id))?.name || ''
   const location = [venueName, cityName].filter(Boolean).join(', ')
@@ -956,7 +984,7 @@ function FixtureCard({
   const dateParts = parseMatchDate(fixture.match_date)
 
   return (
-    <div className={`apl-fx-match-card ${showResult ? 'is-completed' : ''}`}>
+    <div className="apl-fx-match-card">
       {/* 1. LEFT: Date Column */}
       <div className="apl-fx-date-col">
         <span className="apl-fx-day-name">{dateParts.dayName}</span>
@@ -966,19 +994,10 @@ function FixtureCard({
 
       {/* 2. RIGHT: Content Wrapper */}
       <div className="apl-fx-content-wrap">
-        {/* Top Side Ribbon (only for completed results) */}
-        {showResult && (
-          <div className="apl-fx-ribbon apl-fx-ribbon--completed">
-            <span>
-              {winnerName ? `🏆 ${winnerName} WON` : fixture.match_status === 'drawn' ? '🤝 DRAW' : 'COMPLETED'}
-            </span>
-          </div>
-        )}
-
         {/* LOGOS COLUMN */}
         <div className="apl-fx-logos-col">
           <TeamLogo name={t1Name} logoUrl={t1?.logo_url} color={t1?.primary_color} size={48} showInitials={false} />
-          <span className="apl-fx-vs-badge-round">VS</span>
+          <span className="apl-fx-logos-slash" aria-hidden="true">/</span>
           <TeamLogo name={t2Name} logoUrl={t2?.logo_url} color={t2?.primary_color} size={48} showInitials={false} />
         </div>
 
@@ -998,33 +1017,29 @@ function FixtureCard({
           </div>
 
           <div className="apl-fx-teams-stacked">
-            <div className={`apl-fx-team-row ${isT1Winner ? 'is-winner' : ''}`}>
+            <div className="apl-fx-team-row">
               <span className="apl-fx-team-name-text">{t1Name}</span>
-              {isT1Winner && <span className="apl-fx-winner-badge">WINNER</span>}
             </div>
-            <div className={`apl-fx-team-row apl-fx-team-row--vs ${isT2Winner ? 'is-winner' : ''}`}>
+            <div className="apl-fx-team-row apl-fx-team-row--vs">
               <span className="apl-fx-vs-label">VS </span>
               <span className="apl-fx-team-name-text">{t2Name}</span>
-              {isT2Winner && <span className="apl-fx-winner-badge">WINNER</span>}
             </div>
           </div>
         </div>
 
         {/* RIGHT-CENTER: Score / Status Column */}
         <div className="apl-fx-score-col">
-          {showResult ? (
-            <div className="apl-fx-score-box">
-              <span className="apl-fx-score-pts">
-                {fixture.team_first_points_earned ?? 0} <span className="apl-fx-score-v">v</span> {fixture.team_second_points_earned ?? 0}
-              </span>
-              <span className="apl-fx-score-pts-label">POINTS EARNED</span>
-            </div>
-          ) : (
-            <div className="apl-fx-score-box">
-              <span className="apl-fx-score-tbp">TO BE PLAYED</span>
-              <span className="apl-fx-score-status-tag">SCHEDULED</span>
-            </div>
-          )}
+          <div className="apl-fx-score-box">
+            <span className="apl-fx-score-tbp">
+              {showResult
+                ? fixture.match_status === 'drawn'
+                  ? 'DRAW'
+                  : fixture.match_status === 'abandoned'
+                    ? 'ABANDONED'
+                    : 'PLAYED'
+                : 'TO BE PLAYED'}
+            </span>
+          </div>
         </div>
 
         {/* RIGHT: Actions Column */}

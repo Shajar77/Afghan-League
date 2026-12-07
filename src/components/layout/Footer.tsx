@@ -3,11 +3,9 @@ import ReCAPTCHA from 'react-google-recaptcha'
 import { buildApiUrl, publicFetch } from '../../config/api'
 import aplLogo from '../../assets/Asset 2@2x.png'
 import { FEATURES } from '../../constants/features'
-import { useAppStore } from '../../store/useAppStore'
 import './Footer.css'
 
 export function Footer() {
-  const currentPage = useAppStore((state) => state.currentPage)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterSuccessMsg, setNewsletterSuccessMsg] = useState<string | null>(null)
   const [newsletterError, setNewsletterError] = useState<string | null>(null)
@@ -106,7 +104,7 @@ export function Footer() {
   }
 
   return (
-    <footer className={`app-footer${currentPage === 'teams' ? ' footer-straight-top' : ''}`}>
+    <footer className="app-footer">
       <div className="footer-container">
 
         {/* Newsletter Section */}

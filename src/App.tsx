@@ -14,7 +14,6 @@ import { scrollToTop } from './utils/lenis'
 
 import { HeroSection } from './components/home/HeroSection'
 import { StatsBarSection } from './components/home/StatsBarSection'
-import { TeamsGridSection } from './components/home/TeamsGridSection'
 import { PointsTableSection } from './components/home/PointsTableSection'
 import { GrandLaunchSection } from './components/home/GrandLaunchSection'
 import { VisionSection } from './components/home/VisionSection'
@@ -189,8 +188,6 @@ function App() {
           <StatsBarSection />
 
           <main className="app-main">
-            {FEATURES.SHOW_HOME_TEAMS && <TeamsGridSection />}
-
             {FEATURES.SHOW_NEWS && <HomeNewsSection />}
 
             {FEATURES.SHOW_POINTS_TABLE && <PointsTableSection />}

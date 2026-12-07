@@ -4,7 +4,7 @@ const configPresets = {
   main: {
     SHOW_ABOUT: true,
     SHOW_TEAMS: true,
-    SHOW_HOME_TEAMS: false,
+    SHOW_HOME_TEAMS: true,
     SHOW_FIXTURES: true,
     SHOW_POINTS_TABLE: true,
     SHOW_MOMENTS: true,
@@ -24,8 +24,8 @@ const configPresets = {
   variant: {
     SHOW_ABOUT: true,
     SHOW_TEAMS: true,
-    SHOW_HOME_TEAMS: false,
-    SHOW_FIXTURES: false,
+    SHOW_HOME_TEAMS: true,
+    SHOW_FIXTURES: true,
     SHOW_POINTS_TABLE: false,
     SHOW_MOMENTS: true,
     SHOW_LAUNCH_EVENT: true,

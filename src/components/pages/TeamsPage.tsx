@@ -472,7 +472,7 @@ export function TeamsPage() {
             </h1>
           </div>
 
-          {/* ── FRANCHISE LOGOS IN LINE ON THE RIGHT ── */}
+          {/* ── FRANCHISE LOGOS IN ONE LINE ON THE RIGHT ── */}
           {!isLoadingTeams && !teamsError && teams.length > 0 && (
             <div className="teams-inline-logos-strip" role="tablist" aria-label="Select Franchise">
               {teams.map((team) => {

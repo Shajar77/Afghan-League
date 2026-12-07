@@ -20,6 +20,35 @@ interface ApiFixture {
   winner_team?: number | string | null
   team_first_points_earned?: number | null
   team_second_points_earned?: number | null
+  created_at?: string
+}
+
+const DATE_OVERRIDES: Record<string, string> = {
+  '2026-12-03': '2027-01-03',
+  '2026-12-04': '2027-01-04',
+  '2026-12-06': '2027-01-06',
+  '2026-12-07': '2027-01-07',
+}
+
+function normalizeFixtureDate(dateStr: string): string {
+  if (!dateStr) return dateStr
+  const [datePart, timePart] = dateStr.split('T')
+  const mapped = DATE_OVERRIDES[datePart]
+  if (!mapped) return dateStr
+  return timePart !== undefined ? `${mapped}T${timePart}` : mapped
+}
+
+function compareByAddedOrder(a: { id: number | string; created_at?: string }, b: { id: number | string; created_at?: string }): number {
+  if (a.created_at && b.created_at) {
+    const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    if (!Number.isNaN(diff) && diff !== 0) return diff
+  }
+  const numA = Number(a.id)
+  const numB = Number(b.id)
+  if (!Number.isNaN(numA) && !Number.isNaN(numB)) {
+    return numA - numB
+  }
+  return 0
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -135,7 +164,7 @@ export function FixturesPage() {
       else if (Array.isArray(json.data?.fixtures)) list = json.data.fixtures
       else if (Array.isArray(json.data)) list = json.data
       else if (Array.isArray(json.fixtures)) list = json.fixtures
-      setFixtures(list)
+      setFixtures(list.map(fx => ({ ...fx, match_date: normalizeFixtureDate(fx.match_date) })))
     } catch {
       setError('Unable to load fixtures. Please try again later.')
     } finally {
@@ -147,10 +176,8 @@ export function FixturesPage() {
     loadFixtures()
   }, [loadFixtures])
 
-  // Sort all fixtures by date ascending
-  const sorted = [...fixtures].sort((a, b) =>
-    new Date(a.match_date).getTime() - new Date(b.match_date).getTime()
-  )
+  // Sort all fixtures in the order they were added
+  const sorted = [...fixtures].sort(compareByAddedOrder)
 
   // Group by date key
   interface GroupedDay {
@@ -249,14 +276,6 @@ export function FixturesPage() {
                         const status = getStatusLabel(fx)
                         const isCompleted =
                           status === 'COMPLETED' || status === 'DRAWN' || status === 'ABANDONED'
-                        const winnerIsTeam1 =
-                          isCompleted &&
-                          fx.winner_team &&
-                          String(fx.winner_team) === String(fx.team_first)
-                        const winnerIsTeam2 =
-                          isCompleted &&
-                          fx.winner_team &&
-                          String(fx.winner_team) === String(fx.team_second)
 
                         return (
                           <div
@@ -273,7 +292,7 @@ export function FixturesPage() {
                                 color={fx.team_first_color}
                                 size={62}
                               />
-                              <span className="fixture-mobile-vs">VS</span>
+                              <span className="fixture-logos-slash" aria-hidden="true">/</span>
                               <TeamLogo
                                 name={team2Name}
                                 logoUrl={fx.team_second_logo}
@@ -299,15 +318,13 @@ export function FixturesPage() {
 
                               {/* Team names — desktop only (hidden on mobile via CSS) */}
                               <div className="fixture-teams-stacked">
-                                <div className={`team-row-item${winnerIsTeam1 ? ' winner-team' : ''}`}>
+                                <div className="team-row-item">
                                   {team1Name}
-                                  {winnerIsTeam1 && <span className="winner-badge"> 🏆</span>}
                                 </div>
                                 <div className="team-row-item vs-row">
                                   <span className="vs-label">VS </span>
-                                  <span className={`team-name-val${winnerIsTeam2 ? ' winner-team' : ''}`}>
+                                  <span className="team-name-val">
                                     {team2Name}
-                                    {winnerIsTeam2 && <span className="winner-badge"> 🏆</span>}
                                   </span>
                                 </div>
                               </div>
@@ -316,26 +333,13 @@ export function FixturesPage() {
                             {/* Score / result column */}
                             <div className="fixture-score-col">
                               {isCompleted ? (
-                                <>
-                                  {fx.team_first_points_earned != null &&
-                                    fx.team_second_points_earned != null ? (
-                                    <span
-                                      className="score-live-val"
-                                      style={{ color: '#f8c800' }}
-                                    >
-                                      {fx.team_first_points_earned}
-                                      {' – '}
-                                      {fx.team_second_points_earned}
-                                    </span>
-                                  ) : null}
-                                  <span className="upcoming-status-text">
-                                    {status === 'DRAWN'
-                                      ? 'DRAW'
-                                      : status === 'ABANDONED'
-                                        ? 'ABANDONED'
-                                        : 'FINAL'}
-                                  </span>
-                                </>
+                                <span className="score-tbp-val">
+                                  {status === 'DRAWN'
+                                    ? 'DRAW'
+                                    : status === 'ABANDONED'
+                                      ? 'ABANDONED'
+                                      : 'PLAYED'}
+                                </span>
                               ) : (
                                 <span className="score-tbp-val">TO BE PLAYED</span>
                               )}
@@ -343,17 +347,18 @@ export function FixturesPage() {
 
                             {/* Status / streaming column */}
                             <div className="fixture-actions-col">
-                              {status === 'UPCOMING' ? (
-                                <span className="score-tbp-val">UPCOMING</span>
-                              ) : (
-                                <span className={`fixture-status-pill fixture-status-pill--${status.toLowerCase()}`}>
-                                  {status === 'DRAWN'
-                                    ? 'Draw'
+                              <span
+                                className="score-tbp-val"
+                                style={status === 'COMPLETED' ? { color: '#16a34a' } : undefined}
+                              >
+                                {status === 'UPCOMING'
+                                  ? 'UPCOMING'
+                                  : status === 'DRAWN'
+                                    ? 'DRAW'
                                     : status === 'ABANDONED'
-                                      ? 'Abandoned'
-                                      : 'Completed'}
-                                </span>
-                              )}
+                                      ? 'ABANDONED'
+                                      : 'COMPLETED'}
+                              </span>
                             </div>
                           </div>
                         )

@@ -1,67 +1,95 @@
-import aboutVideoWebm from '../../assets/about-video (1).webm'
-import aboutVideo from '../../assets/about-video (1).mp4'
-import aplLogo from '../../assets/Asset 2@2x.png'
-import londonSpiritLogo from '../../assets/london-spirit-white.svg'
-import birminghamPhoenixLogo from '../../assets/birmingham-phoenix.svg'
-import manchesterSuperGiantsLogo from '../../assets/manchester-super-giants.svg'
-import sunrisersLeedsLogo from '../../assets/sunrisers-leeds.svg'
-import welshFireLogo from '../../assets/welsh-fire-white.svg'
-import southernBraveLogo from '../../assets/southern-brave-alt.svg'
+import { useState, useEffect } from 'react'
+import { buildApiUrl, normalizeMediaUrl } from '../../config/api'
+import bgAkcelKabul from '../../assets/team-bgs/bg-akcel-united-kabul.png'
+import bgTeamBalkh from '../../assets/team-bgs/bg-team-balkh.png'
+import bgKandaharWarriors from '../../assets/team-bgs/bg-kandahar-warriors.png'
+import bgCosmicNangarhar from '../../assets/team-bgs/bg-cosmic-nangarhar.png'
+import bgTeamPaktia from '../../assets/team-bgs/bg-team-paktia.png'
+
+interface HomeTeam {
+  id: number | string
+  name: string
+  slug?: string
+  city?: string
+  logo_url?: string
+}
+
+function getTeamBgImage(team: HomeTeam): string | undefined {
+  const text = `${team.name || ''} ${team.slug || ''} ${team.city || ''}`.toLowerCase()
+  if (text.includes('akcel') || text.includes('axcel') || text.includes('kabul')) {
+    return bgAkcelKabul
+  }
+  if (text.includes('balkh')) {
+    return bgTeamBalkh
+  }
+  if (text.includes('kandahar') || text.includes('kandhar')) {
+    return bgKandaharWarriors
+  }
+  if (text.includes('nangarhar') || text.includes('nanghar') || text.includes('cosmic')) {
+    return bgCosmicNangarhar
+  }
+  if (text.includes('paktia')) {
+    return bgTeamPaktia
+  }
+  return undefined
+}
+
+let cachedHomeTeams: HomeTeam[] | null = null
 
 export function TeamsGridSection() {
+  const [teams, setTeams] = useState<HomeTeam[]>(() => cachedHomeTeams || [])
+
+  useEffect(() => {
+    if (cachedHomeTeams) return
+    let cancelled = false
+    fetch(buildApiUrl('/teams'))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed'))))
+      .then((json) => {
+        if (cancelled) return
+        const list: HomeTeam[] = Array.isArray(json)
+          ? json
+          : json.data?.teams || json.data || json.teams || []
+        cachedHomeTeams = list
+        setTeams(list)
+      })
+      .catch(() => {
+        // Keep empty on error
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   return (
-    <section className="teams-section">
-      <h2 className="section-heading">Choose <br />your <span>team</span></h2>
-      <p className="section-description">Explore the official competing franchises and access their club pages.</p>
+    <div className="teams-section">
+      <h2 className="teams-section-heading">OUR TEAMS</h2>
 
-      <div className="teams-layout">
-        {/* Left side: Teams Grid */}
-        <div className="teams-left">
-          <div className="teams-grid">
-            <a href="#teams" className="team-card" title="Kabul Knights">
-              <img src={londonSpiritLogo} alt="Kabul Knights Logo" className="team-logo-img" />
-            </a>
-            <a href="#teams" className="team-card" title="Kandahar Kings">
-              <img src={birminghamPhoenixLogo} alt="Kandahar Kings Logo" className="team-logo-img" />
-            </a>
-            <a href="#teams" className="team-card" title="Balkh Legends">
-              <img src={manchesterSuperGiantsLogo} alt="Balkh Legends Logo" className="team-logo-img" />
-            </a>
-            <a href="#teams" className="team-card" title="Paktia Panthers">
-              <img src={sunrisersLeedsLogo} alt="Paktia Panthers Logo" className="team-logo-img" />
-            </a>
-            <a href="#teams" className="team-card" title="Amo Sharks">
-              <img src={welshFireLogo} alt="Amo Sharks Logo" className="team-logo-img" />
-            </a>
-            <a href="#teams" className="team-card" title="Band-e-Amir Dragons">
-              <img src={southernBraveLogo} alt="Band-e-Amir Dragons Logo" className="team-logo-img" />
-            </a>
-          </div>
-        </div>
+      <div className="teams-grid">
+        {teams.map((team) => {
+          const logoUrl = normalizeMediaUrl(team.logo_url)
+          const bgImage = getTeamBgImage(team)
 
-        {/* Right side: Video Widget */}
-        <div className="teams-right">
-          <div className="teams-video-container">
-            <div className="teams-video-wrapper">
-              <video
-                className="teams-video"
-                autoPlay
-                loop
-                muted
-                playsInline
-                preload="metadata"
-              >
-                <source src={aboutVideoWebm} type="video/webm" />
-                <source src={aboutVideo} type="video/mp4" />
-              </video>
-              <div className="teams-video-overlay"></div>
-              <div className="teams-video-logo-wrapper">
-                <img src={aplLogo} alt="APL Logo Overlay" className="teams-video-logo" />
-              </div>
-            </div>
-          </div>
-        </div>
+          return (
+            <a
+              key={team.id}
+              href="#teams"
+              className="team-card"
+              aria-label={team.name}
+              style={bgImage ? { backgroundImage: `url(${bgImage})` } : undefined}
+            >
+              {logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt={`${team.name} Logo`}
+                  className="team-logo-img"
+                  loading="eager"
+                  decoding="async"
+                />
+              )}
+            </a>
+          )
+        })}
       </div>
-    </section>
+    </div>
   )
 }

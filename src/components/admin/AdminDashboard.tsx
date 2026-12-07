@@ -18,6 +18,7 @@ import { FixturesManagement } from './FixturesManagement'
 import { NewsManagement } from './NewsManagement'
 import {
   AlertCircle,
+  ChevronDown,
   LogOut,
   Menu,
   X
@@ -98,11 +99,23 @@ export function AdminDashboard({
     return 'news'
   })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moreDropdownRef.current && !moreDropdownRef.current.contains(e.target as Node)) {
+        setMoreOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   // Safety guard: Ensure users are restricted to their allowed tabs
   useEffect(() => {
     if (isPublisher || (!isSuperAdmin && !isPlayerManagement)) {
-      if (activeTab !== 'news') {
+      if (activeTab !== 'news' && activeTab !== 'fixtures') {
         setActiveTab('news')
       }
       return
@@ -772,20 +785,29 @@ export function AdminDashboard({
           {/* Top Navigation Tabs */}
           <div className="apl-admin-nav-tabs desktop-only-nav">
             {isPublisher || (!isSuperAdmin && !isPlayerManagement) ? (
-              <button
-                type="button"
-                className={`apl-admin-nav-tab ${activeTab === 'news' ? 'active' : ''}`}
-                onClick={() => setActiveTab('news')}
-              >
-                News &amp; Blogs
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`apl-admin-nav-tab ${activeTab === 'news' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('news')}
+                >
+                  News &amp; Blogs
+                </button>
+                <button
+                  type="button"
+                  className={`apl-admin-nav-tab ${activeTab === 'fixtures' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('fixtures')}
+                >
+                  Fixtures
+                </button>
+              </>
             ) : (
               <>
                 {(isSuperAdmin || isPlayerManagement) && (
                   <button
                     type="button"
                     className={`apl-admin-nav-tab ${activeTab === 'dashboard' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('dashboard')}
+                    onClick={() => { setActiveTab('dashboard'); setMoreOpen(false) }}
                   >
                     Player Registrations
                   </button>
@@ -793,48 +815,66 @@ export function AdminDashboard({
                 {isSuperAdmin && (
                   <button
                     type="button"
-                    className={`apl-admin-nav-tab ${activeTab === 'teams' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('teams')}
-                  >
-                    Teams &amp; Sponsors
-                  </button>
-                )}
-                {isSuperAdmin && (
-                  <button
-                    type="button"
                     className={`apl-admin-nav-tab ${activeTab === 'news' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('news')}
+                    onClick={() => { setActiveTab('news'); setMoreOpen(false) }}
                   >
                     News &amp; Blogs
                   </button>
                 )}
-                {/* Team Management & Fixtures are hidden from nav — accessible via URL key only */}
-                {hasManagerAccess && (
+                {(isSuperAdmin || hasManagerAccess) && (
                   <button
                     type="button"
                     className={`apl-admin-nav-tab ${activeTab === 'squad' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('squad')}
+                    onClick={() => { setActiveTab('squad'); setMoreOpen(false) }}
                   >
                     Team Management
                   </button>
                 )}
-                {hasManagerAccess && (
+                {(isSuperAdmin || hasManagerAccess) && (
                   <button
                     type="button"
                     className={`apl-admin-nav-tab ${activeTab === 'fixtures' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('fixtures')}
+                    onClick={() => { setActiveTab('fixtures'); setMoreOpen(false) }}
                   >
                     Fixtures
                   </button>
                 )}
                 {isSuperAdmin && (
-                  <button
-                    type="button"
-                    className={`apl-admin-nav-tab ${activeTab === 'users' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('users')}
-                  >
-                    User Management
-                  </button>
+                  <div className="apl-admin-more-wrapper" ref={moreDropdownRef}>
+                    <button
+                      type="button"
+                      className={`apl-admin-nav-tab ${moreOpen || activeTab === 'users' || activeTab === 'teams' ? 'active' : ''}`}
+                      onClick={() => setMoreOpen((prev) => !prev)}
+                      aria-expanded={moreOpen}
+                    >
+                      <span>More</span>
+                      <ChevronDown size={13} style={{ marginLeft: '4px' }} />
+                    </button>
+                    {moreOpen && (
+                      <div className="apl-admin-more-menu">
+                        <button
+                          type="button"
+                          className={`apl-admin-more-item ${activeTab === 'users' ? 'active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('users')
+                            setMoreOpen(false)
+                          }}
+                        >
+                          User Management
+                        </button>
+                        <button
+                          type="button"
+                          className={`apl-admin-more-item ${activeTab === 'teams' ? 'active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('teams')
+                            setMoreOpen(false)
+                          }}
+                        >
+                          Teams &amp; Sponsors
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </>
             )}
@@ -882,18 +922,32 @@ export function AdminDashboard({
 
         <ul className="mobile-nav-list">
           {isPublisher || (!isSuperAdmin && !isPlayerManagement) ? (
-            <li className="mobile-nav-item">
-              <button
-                type="button"
-                className={`mobile-nav-link ${activeTab === 'news' ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveTab('news')
-                  setMobileMenuOpen(false)
-                }}
-              >
-                News &amp; Blogs
-              </button>
-            </li>
+            <>
+              <li className="mobile-nav-item">
+                <button
+                  type="button"
+                  className={`mobile-nav-link ${activeTab === 'news' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab('news')
+                    setMobileMenuOpen(false)
+                  }}
+                >
+                  News &amp; Blogs
+                </button>
+              </li>
+              <li className="mobile-nav-item">
+                <button
+                  type="button"
+                  className={`mobile-nav-link ${activeTab === 'fixtures' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab('fixtures')
+                    setMobileMenuOpen(false)
+                  }}
+                >
+                  Fixtures
+                </button>
+              </li>
+            </>
           ) : (
             <>
               {(isSuperAdmin || isPlayerManagement) && (
@@ -938,8 +992,7 @@ export function AdminDashboard({
                   </button>
                 </li>
               )}
-              {/* Team Management & Fixtures are hidden from nav — accessible via URL key only */}
-              {hasManagerAccess && (
+              {(isSuperAdmin || hasManagerAccess) && (
                 <li className="mobile-nav-item">
                   <button
                     type="button"
@@ -953,7 +1006,7 @@ export function AdminDashboard({
                   </button>
                 </li>
               )}
-              {hasManagerAccess && (
+              {(isSuperAdmin || hasManagerAccess) && (
                 <li className="mobile-nav-item">
                   <button
                     type="button"
@@ -1000,7 +1053,7 @@ export function AdminDashboard({
 
       {/* ── MAIN DASHBOARD CONTAINER ── */}
       <main className="apl-admin-main-container">
-        {isPublisher || (!isSuperAdmin && !isPlayerManagement) || (activeTab === 'news' && isSuperAdmin) ? (
+        {((isPublisher || (!isSuperAdmin && !isPlayerManagement)) && activeTab !== 'fixtures') || (activeTab === 'news' && isSuperAdmin) ? (
           <NewsManagement onLogout={onLogout} />
         ) : activeTab === 'users' && isSuperAdmin ? (
           <UserManagement onLogout={onLogout} />
@@ -1077,7 +1130,7 @@ export function AdminDashboard({
               onViewPlayer(player as unknown as Registration, [], true)
             }
           />
-        ) : activeTab === 'fixtures' && (isSuperAdmin || hasManagerAccess) ? (
+        ) : activeTab === 'fixtures' && (isSuperAdmin || hasManagerAccess || isPublisher || (!isSuperAdmin && !isPlayerManagement)) ? (
           <FixturesManagement onLogout={onLogout} />
         ) : isSuperAdmin ? (
           <TeamSponsorManagement onLogout={onLogout} />

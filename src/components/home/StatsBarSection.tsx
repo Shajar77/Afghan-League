@@ -1,3 +1,6 @@
+import { FEATURES } from '../../constants/features'
+import { TeamsGridSection } from './TeamsGridSection'
+
 export function StatsBarSection() {
   return (
     <section className="stats-section">
@@ -6,7 +9,6 @@ export function StatsBarSection() {
       <div className="stats-bg-glow-orb orb-1"></div>
       <div className="stats-bg-glow-orb orb-2"></div>
 
-      <div className="stats-watermark">APL LIVE STATS PERFORMANCE • APL LIVE STATS PERFORMANCE • APL LIVE STATS PERFORMANCE •</div>
       <div className="stats-container">
         <div className="stat-card">
           <div className="stat-value">5</div>
@@ -14,7 +16,7 @@ export function StatsBarSection() {
           <div className="stat-divider"></div>
         </div>
         <div className="stat-card">
-          <div className="stat-value">24</div>
+          <div className="stat-value">22</div>
           <div className="stat-label">Thrilling Matches</div>
           <div className="stat-divider"></div>
         </div>
@@ -29,6 +31,13 @@ export function StatsBarSection() {
           <div className="stat-divider"></div>
         </div>
       </div>
+
+      {FEATURES.SHOW_HOME_TEAMS && (
+        <>
+          <div className="section-divider-line stats-teams-divider" />
+          <TeamsGridSection />
+        </>
+      )}
     </section>
   )
 }

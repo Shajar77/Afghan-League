@@ -11,20 +11,12 @@
   background-position: center top;
   background-repeat: repeat-y;
   background-attachment: scroll;
-  overflow-x: hidden;
-  background-color: #021B79;
-  background-image: url('../../assets/apl-dark-pattern.png');
-  background-size: cover;
-  background-position: center top;
-  background-repeat: repeat-y;
-  background-attachment: scroll;
   color: #ffffff;
   overflow-x: hidden;
 }
 
 @media (min-width: 1024px) {
   .fixtures-page-container {
-    background-attachment: fixed;
     background-repeat: no-repeat;
   }
 }

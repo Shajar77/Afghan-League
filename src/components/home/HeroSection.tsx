@@ -19,7 +19,7 @@ export function HeroSection() {
           loop
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           poster={HERO_POSTER}
         >
           <source src={HERO_VIDEO_MP4} type="video/mp4" />

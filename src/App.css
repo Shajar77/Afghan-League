@@ -9,7 +9,7 @@
   min-height: 100dvh;
   background: -webkit-linear-gradient(to right, #021B79, #0575E6);
   background: linear-gradient(to right, #021B79, #0575E6);
-  background-attachment: fixed;
+  background-attachment: scroll;
   display: flex;
   flex-direction: column;
   overflow-x: hidden;

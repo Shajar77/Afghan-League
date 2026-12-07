@@ -216,7 +216,7 @@ function PlayerCardAvatar({
           src={photoUrl}
           alt={name}
           className={`showcase-player-photo-img ${loaded ? 'is-loaded' : 'is-loading'}`}
-          loading="eager"
+          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           onLoad={() => setLoaded(true)}
@@ -427,7 +427,6 @@ export function TeamsPage() {
         const list = await fetchTeamSquadCached(team.id)
         if (cancelled) return
         setSquadCache((prev) => (prev[team.id] ? prev : { ...prev, [team.id]: list }))
-        list.forEach((player) => preloadImageUrl(getPlayerPhoto(player)))
       })
     }, 350)
 

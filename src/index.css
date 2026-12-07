@@ -104,7 +104,7 @@ body {
   padding: 0;
   background: -webkit-linear-gradient(to right, #021B79, #0575E6);
   background: linear-gradient(to right, #021B79, #0575E6);
-  background-attachment: fixed;
+  background-attachment: scroll;
   color: var(--text-main);
   font-family: var(--font-body);
   font-optical-sizing: auto;
@@ -120,7 +120,7 @@ body {
   width: 100%;
   background: -webkit-linear-gradient(to right, #021B79, #0575E6);
   background: linear-gradient(to right, #021B79, #0575E6);
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 /* Headings & Display Titles */

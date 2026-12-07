@@ -82,7 +82,7 @@ export function TeamsGridSection() {
                   src={logoUrl}
                   alt={`${team.name} Logo`}
                   className="team-logo-img"
-                  loading="eager"
+                  loading="lazy"
                   decoding="async"
                 />
               )}

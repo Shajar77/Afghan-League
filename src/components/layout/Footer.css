@@ -5,7 +5,9 @@
   background-image: url('../../assets/apl-dark-pattern.png');
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
+  background-attachment: scroll;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
   margin-top: 0;
   width: 100%;
   border-top: 3px solid var(--brand-gold);

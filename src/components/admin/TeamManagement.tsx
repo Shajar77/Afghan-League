@@ -3,6 +3,7 @@ import { buildApiUrl, authFetch } from '../../config/api'
 import {
   Users,
   UserPlus,
+  UserMinus,
   Search,
   Loader2,
   AlertCircle,
@@ -127,6 +128,7 @@ export function TeamManagement({ onLogout, onViewPlayer }: TeamManagementProps) 
   const [isLoadingAvailable, setIsLoadingAvailable] = useState(false)
   const [isLoadingTeamPlayers, setIsLoadingTeamPlayers] = useState(false)
   const [assigningId, setAssigningId] = useState<number | string | null>(null)
+  const [removingId, setRemovingId] = useState<number | string | null>(null)
   // Track if we've already fetched the available players list
   const availableFetchedRef = useRef(false)
 
@@ -243,6 +245,37 @@ export function TeamManagement({ onLogout, onViewPlayer }: TeamManagementProps) 
       setError(err.message || 'Assignment failed.')
     } finally {
       setAssigningId(null)
+    }
+  }
+
+  // Remove / de-associate player from selected team
+  const handleUnassign = async (player: AssignedPlayer) => {
+    if (!selectedTeam) return
+    setRemovingId(player.id)
+    setError(null)
+    try {
+      const res = await authFetch(
+        buildApiUrl(`/team-players/team/${selectedTeam.id}/player/${player.id}`),
+        { method: 'DELETE' }
+      )
+      if (res.status === 401 && onLogout) { onLogout(); return }
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}))
+        throw new Error(errJson.message || errJson.error?.message || 'Failed to remove player.')
+      }
+      setTeamPlayers(prev => prev.filter(p => String(p.id) !== String(player.id)))
+      setAvailablePlayers(prev =>
+        prev.some(p => String(p.id) === String(player.id))
+          ? prev
+          : [player as AvailablePlayer, ...prev]
+      )
+      setSuccessMsg(`${getFullName(player)} removed from ${selectedTeam.name}`)
+      setTimeout(() => setSuccessMsg(null), 3500)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove player.'
+      setError(msg)
+    } finally {
+      setRemovingId(null)
     }
   }
 
@@ -455,7 +488,10 @@ export function TeamManagement({ onLogout, onViewPlayer }: TeamManagementProps) 
                           key={player.id ?? idx}
                           className="apl-tm-player-row apl-tm-player-row--assigned"
                           style={{ cursor: 'pointer' }}
-                          onClick={() => onViewPlayer?.(player as unknown as { id: number | string; [key: string]: unknown })}
+                          onClick={(e) => {
+                            if ((e.target as HTMLElement).closest('.apl-tm-remove-btn')) return
+                            onViewPlayer?.(player as unknown as { id: number | string; [key: string]: unknown })
+                          }}
                         >
                           <PlayerAvatar name={name} photoUrl={player.photo_url} />
                           <div className="apl-tm-player-info">
@@ -468,9 +504,25 @@ export function TeamManagement({ onLogout, onViewPlayer }: TeamManagementProps) 
                               <span className="apl-tm-player-cat">{player.category}</span>
                             )}
                           </div>
-                          <span className="apl-tm-assigned-badge" title="Assigned to squad">
-                            <CheckCircle2 size={20} />
-                          </span>
+                          <div className="apl-tm-assigned-actions">
+                            <span className="apl-tm-assigned-badge" title="Assigned to squad">
+                              <CheckCircle2 size={20} />
+                            </span>
+                            <button
+                              type="button"
+                              className="apl-tm-remove-btn"
+                              title={`Remove ${name} from ${selectedTeam.name}`}
+                              aria-label={`Remove ${name} from ${selectedTeam.name}`}
+                              disabled={removingId === player.id}
+                              onClick={() => handleUnassign(player)}
+                            >
+                              {removingId === player.id ? (
+                                <Loader2 size={18} className="animate-spin" />
+                              ) : (
+                                <UserMinus size={18} />
+                              )}
+                            </button>
+                          </div>
                         </div>
                       )
                     })

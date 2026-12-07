@@ -31,6 +31,16 @@
   z-index: 5;
 }
 
+.hero-poster-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .hero-video {
   position: absolute;
   top: 50%;
@@ -40,7 +50,20 @@
   object-fit: cover;
   transform: translate(-50%, -50%);
   z-index: 1;
-  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.hero-video.is-ready {
+  opacity: 1;
+}
+
+.hero-video::-webkit-media-controls,
+.hero-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 .hero-overlay {
